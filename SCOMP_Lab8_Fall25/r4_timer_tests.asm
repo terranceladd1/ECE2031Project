@@ -494,7 +494,7 @@ FailLoop:
 
 ManualStart:
         IN    Switches
-        AND   Mask7
+        AND   MaskSW
         STORE PreviousSwitches
         STORE CurrentSwitches
         LOADI 1
@@ -502,7 +502,7 @@ ManualStart:
         OUT   LEDs
         LOADI 0
         STORE Direction
-        OUT   TIMER_SCALE
+        CALL  ApplyScale
         LOADI 10
         OUT   CD_VAL
         LOAD  CurrentSwitches
@@ -523,7 +523,7 @@ InitialPeriodOff:
 
 ManualLoop:
         IN    Switches
-        AND   Mask7
+        AND   MaskSW
         STORE CurrentSwitches
         XOR   PreviousSwitches
         STORE ChangedSwitches
@@ -557,16 +557,21 @@ CheckRestartSwitch:
 CheckPeriodSwitch:
         LOAD  ChangedSwitches
         AND   Mask4
-        JZERO ManualDisplay
+        JZERO CheckScaleSwitch
         LOAD  CurrentSwitches
         AND   Mask4
         JNZ   DisableFromSwitch
         LOADI 2
         OUT   INT_PERIOD
-        JUMP  ManualDisplay
+        JUMP  CheckScaleSwitch
 DisableFromSwitch:
         LOADI 0
         OUT   INT_PERIOD
+CheckScaleSwitch:
+        LOAD  ChangedSwitches
+        AND   MaskScale
+        JZERO ManualDisplay
+        CALL  ApplyScale
 ManualDisplay:
         LOAD  CurrentSwitches
         STORE PreviousSwitches
@@ -587,6 +592,10 @@ DisplayStatus:
         LOAD  CurrentSwitches
         AND   Mask4
         ADD   ManualStatus
+        STORE ManualStatus
+        IN    TIMER_SCALE
+        SHIFT 4
+        ADD   ManualStatus
         OUT   Hex1
         IN    INT_PERIOD
         STORE PeriodEvent
@@ -596,6 +605,13 @@ DisplayStatus:
         JNZ   ManualLoop
         CALL  MoveLED
         JUMP  ManualLoop
+
+ApplyScale:
+        LOAD  CurrentSwitches
+        AND   MaskScale
+        SHIFT -3
+        OUT   TIMER_SCALE
+        RETURN
 
 ShowSeconds:
         ADDI  -10
@@ -645,6 +661,8 @@ Mask1:            DW &H0001
 Mask2:            DW &H0002
 Mask4:            DW &H0004
 Mask7:            DW &H0007
+MaskSW:           DW &H001F
+MaskScale:        DW &H0018
 AllBits:          DW &HFFFF
 Value32767:       DW &H7FFF
 Value32768:       DW &H8000
