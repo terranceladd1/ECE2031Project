@@ -613,27 +613,46 @@ ApplyScale:
         OUT   TIMER_SCALE
         RETURN
 
+; show 0-99 on Hex0 in decimal: tens digit in bits 7-4, ones in bits 3-0
 ShowSeconds:
         STORE ShowTemp
+        LOADI 0
+        STORE ShowTens
+ShowTensLoop:
+        LOAD  ShowTemp
         ADDI  -10
-        JNEG  ShowOneDigit
-        LOAD  ShowTemp
-        ADDI  6
-        OUT   Hex0
-        RETURN
-ShowOneDigit:
-        LOAD  ShowTemp
+        JNEG  ShowDigits
+        STORE ShowTemp
+        LOAD  ShowTens
+        ADDI  16
+        STORE ShowTens
+        JUMP  ShowTensLoop
+ShowDigits:
+        LOAD  ShowTens
+        ADD   ShowTemp
         OUT   Hex0
         RETURN
 
-; SW8-SW5 = countdown length 1-15 ticks; all down = 10 (the old default)
+; SW8-SW5 = countdown length in steps of 10:
+; 0 or 1 -> 10, 2-9 -> 20-90, 10-15 -> 99
 GetDuration:
         IN    Switches
         AND   MaskDur
         SHIFT -5
-        JNZ   DurationSet
+        JZERO DurationDefault
+        STORE DurTemp
+        ADDI  -10
+        JNEG  DurationTimes10
+        LOADI 99
+        RETURN
+DurationTimes10:
+        LOAD  DurTemp
+        SHIFT 2
+        ADD   DurTemp
+        SHIFT 1
+        RETURN
+DurationDefault:
         LOADI 10
-DurationSet:
         RETURN
 
 MoveLED:
@@ -703,3 +722,5 @@ ChangedSwitches:  DW 0
 ManualStatus:     DW 0
 PeriodEvent:      DW 0
 ShowTemp:         DW 0
+ShowTens:         DW 0
+DurTemp:          DW 0
