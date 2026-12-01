@@ -494,7 +494,7 @@ FailLoop:
 
 ManualStart:
         IN    Switches
-        AND   Mask7
+        AND   MaskSW
         STORE PreviousSwitches
         STORE CurrentSwitches
         LOADI 1
@@ -502,8 +502,8 @@ ManualStart:
         OUT   LEDs
         LOADI 0
         STORE Direction
-        OUT   TIMER_SCALE
-        LOADI 10
+        CALL  ApplyScale
+        CALL  GetDuration
         OUT   CD_VAL
         LOAD  CurrentSwitches
         AND   Mask1
@@ -523,7 +523,7 @@ InitialPeriodOff:
 
 ManualLoop:
         IN    Switches
-        AND   Mask7
+        AND   MaskSW
         STORE CurrentSwitches
         XOR   PreviousSwitches
         STORE ChangedSwitches
@@ -547,7 +547,7 @@ CheckRestartSwitch:
         LOAD  CurrentSwitches
         AND   Mask2
         JZERO CheckPeriodSwitch
-        LOADI 10
+        CALL  GetDuration
         OUT   CD_VAL
         LOAD  CurrentSwitches
         AND   Mask1
@@ -557,16 +557,21 @@ CheckRestartSwitch:
 CheckPeriodSwitch:
         LOAD  ChangedSwitches
         AND   Mask4
-        JZERO ManualDisplay
+        JZERO CheckScaleSwitch
         LOAD  CurrentSwitches
         AND   Mask4
         JNZ   DisableFromSwitch
         LOADI 2
         OUT   INT_PERIOD
-        JUMP  ManualDisplay
+        JUMP  CheckScaleSwitch
 DisableFromSwitch:
         LOADI 0
         OUT   INT_PERIOD
+CheckScaleSwitch:
+        LOAD  ChangedSwitches
+        AND   MaskScale
+        JZERO ManualDisplay
+        CALL  ApplyScale
 ManualDisplay:
         LOAD  CurrentSwitches
         STORE PreviousSwitches
@@ -587,6 +592,10 @@ DisplayStatus:
         LOAD  CurrentSwitches
         AND   Mask4
         ADD   ManualStatus
+        STORE ManualStatus
+        IN    TIMER_SCALE
+        SHIFT 4
+        ADD   ManualStatus
         OUT   Hex1
         IN    INT_PERIOD
         STORE PeriodEvent
@@ -597,15 +606,34 @@ DisplayStatus:
         CALL  MoveLED
         JUMP  ManualLoop
 
+ApplyScale:
+        LOAD  CurrentSwitches
+        AND   MaskScale
+        SHIFT -3
+        OUT   TIMER_SCALE
+        RETURN
+
 ShowSeconds:
+        STORE ShowTemp
         ADDI  -10
-        JZERO ShowTen
-        ADDI  10
+        JNEG  ShowOneDigit
+        LOAD  ShowTemp
+        ADDI  6
         OUT   Hex0
         RETURN
-ShowTen:
-        LOADI &H0010
+ShowOneDigit:
+        LOAD  ShowTemp
         OUT   Hex0
+        RETURN
+
+; SW8-SW5 = countdown length 1-15 ticks; all down = 10 (the old default)
+GetDuration:
+        IN    Switches
+        AND   MaskDur
+        SHIFT -5
+        JNZ   DurationSet
+        LOADI 10
+DurationSet:
         RETURN
 
 MoveLED:
@@ -645,6 +673,9 @@ Mask1:            DW &H0001
 Mask2:            DW &H0002
 Mask4:            DW &H0004
 Mask7:            DW &H0007
+MaskSW:           DW &H001F
+MaskScale:        DW &H0018
+MaskDur:          DW &H01E0
 AllBits:          DW &HFFFF
 Value32767:       DW &H7FFF
 Value32768:       DW &H8000
@@ -671,3 +702,4 @@ CurrentSwitches:  DW 0
 ChangedSwitches:  DW 0
 ManualStatus:     DW 0
 PeriodEvent:      DW 0
+ShowTemp:         DW 0
